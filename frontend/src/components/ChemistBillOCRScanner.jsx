@@ -356,14 +356,30 @@ export default function ChemistBillOCRScanner({ pharmacyId, onInventoryUpdated }
           </div>
 
           {commitSuccess && (
-            <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl space-y-1 text-xs">
-              <div className="font-bold text-emerald-900 flex items-center gap-1.5 text-sm">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                {commitSuccess.message}
+            <div className="space-y-3">
+              <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl space-y-1 text-xs">
+                <div className="font-bold text-emerald-900 flex items-center gap-1.5 text-sm">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  {commitSuccess.message}
+                </div>
+                <div className="text-emerald-800 font-medium pl-6">
+                  Updated {commitSuccess.summary.updated_stock_lines} existing medicines and created {commitSuccess.summary.added_medicines} new stock lines. Total active lines in store: {commitSuccess.summary.total_store_inventory_lines} ({commitSuccess.summary.total_stock_units} total strips in stock).
+                </div>
               </div>
-              <div className="text-emerald-800 font-medium pl-6">
-                Updated {commitSuccess.summary.updated_stock_lines} existing medicines and created {commitSuccess.summary.added_medicines} new stock lines. Total active lines in store: {commitSuccess.summary.total_store_inventory_lines} ({commitSuccess.summary.total_stock_units} total strips in stock).
-              </div>
+
+              {commitSuccess.fda_warnings && commitSuccess.fda_warnings.length > 0 && (
+                <div className="p-4 bg-rose-50 border border-rose-300 rounded-xl space-y-1.5 text-xs">
+                  <div className="font-bold text-rose-900 flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-rose-600" />
+                    State FDA Regulatory Alert Triggered
+                  </div>
+                  {commitSuccess.fda_warnings.map((w, idx) => (
+                    <div key={idx} className="text-rose-800 pl-5">
+                      • <strong>{w.medicine_name}</strong> (Batch {w.batch_no}) flagged under {w.gazette_ref}: {w.reason}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

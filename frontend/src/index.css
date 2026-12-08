@@ -99,3 +99,16 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #0D9488;
 }
+
+/* Leaflet Custom DivIcon Overrides */
+.custom-customer-pin,
+.custom-shop-price-pin {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 0.875rem !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.14) !important;
+}

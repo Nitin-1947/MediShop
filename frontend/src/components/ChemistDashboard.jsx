@@ -192,6 +192,16 @@ export default function ChemistDashboard({
             <span className="text-xs font-mono text-slate-300 bg-slate-800/80 px-2.5 py-0.5 rounded border border-slate-700">
               DL No: {pharmacyProfile?.license_number || "KA-BLR-DL-2023-88219"}
             </span>
+            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-bold border ${
+              pharmacyProfile?.fda_status === 'SUSPENDED'
+                ? 'bg-rose-900/80 text-rose-200 border-rose-500'
+                : pharmacyProfile?.fda_status === 'SHOW_CAUSE_ISSUED' || pharmacyProfile?.fda_status === 'UNDER_INSPECTION'
+                ? 'bg-amber-900/70 text-amber-200 border-amber-500'
+                : 'bg-emerald-900/60 text-emerald-300 border-emerald-500/50'
+            }`}>
+              <ShieldCheck className="w-3.5 h-3.5" />
+              State FDA: {pharmacyProfile?.fda_status || "ACTIVE"}
+            </span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2">
@@ -576,11 +586,12 @@ export default function ChemistDashboard({
                   <th className="p-3">Retail MRP</th>
                   <th className="p-3">Active Discount</th>
                   <th className="p-3">Schedule</th>
+                  <th className="p-3">State FDA Audit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {inventoryList.map(item => (
-                  <tr key={item.id} className={item.is_near_expiry ? 'bg-amber-50/50' : 'hover:bg-slate-50'}>
+                  <tr key={item.id} className={!item.is_authentic ? 'bg-rose-50/60' : item.is_near_expiry ? 'bg-amber-50/50' : 'hover:bg-slate-50'}>
                     <td className="p-3">
                       <div className="font-bold text-slate-900">{item.medicine?.brand_name}</div>
                       <div className="text-[11px] text-slate-500 font-normal">{item.medicine?.generic_salt}</div>
@@ -599,12 +610,29 @@ export default function ChemistDashboard({
                     <td className="p-3 font-mono text-teal-700 font-bold">{item.current_effective_discount}% OFF</td>
                     <td className="p-3">
                       <span className={`clinical-badge ${
-                        item.medicine?.schedule_category === 'Schedule H' 
+                        item.medicine?.schedule_category === 'PROHIBITED'
+                          ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                          : item.medicine?.schedule_category === 'Schedule H' 
                           ? 'bg-amber-50 text-amber-800 border border-amber-200' 
                           : 'bg-teal-50 text-teal-800 border border-teal-200'
                       }`}>
                         {item.medicine?.schedule_category}
                       </span>
+                    </td>
+                    <td className="p-3">
+                      {item.is_prohibited ? (
+                        <span className="clinical-badge bg-rose-600 text-white text-[10px]">
+                          PROHIBITED SALE
+                        </span>
+                      ) : item.is_suspect_nsq ? (
+                        <span className="clinical-badge bg-amber-500 text-slate-900 text-[10px]">
+                          SUSPECT NSQ
+                        </span>
+                      ) : (
+                        <span className="clinical-badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px]">
+                          Authentic
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -46,9 +46,9 @@ export default function CustomerPortal({
   const [estimationData, setEstimationData] = useState(null);
   const [isEstimating, setIsEstimating] = useState(false);
 
-  // User location coordinates
-  const userLat = currentUser?.user?.lat || 12.9716;
-  const userLng = currentUser?.user?.lng || 77.6412;
+  // User location coordinates (Indore fallback)
+  const userLat = currentUser?.user?.lat || 22.7196;
+  const userLng = currentUser?.user?.lng || 75.8577;
 
   // Fetch medicines catalog
   const fetchMedicines = async () => {
@@ -167,7 +167,7 @@ export default function CustomerPortal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           pharmacy_id: pharmacyId,
-          customer_name: currentUser?.user?.full_name || "Rahul Verma",
+          customer_name: currentUser?.user?.full_name || "Nitin Singh",
           customer_phone: currentUser?.user?.phone || "+91 98450 12345",
           items: cartItems.map(i => ({ id: i.id, qty: i.qty }))
         })

@@ -88,3 +88,49 @@ export function CartoonCityscape({ className = "" }) {
     </div>
   );
 }
+
+// Friendly Doctor Cartoon Character Mascot (Clinical Teal & Clean Slate Theme)
+export function DoctorCartoonMascot({ size = 52, className = "" }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      {/* Circular Clinical Teal Backdrop */}
+      <circle cx="50" cy="50" r="47" fill="#F0FDFA" stroke="#0D9488" strokeWidth="3.5" />
+
+      {/* Doctor White Coat & Shoulders */}
+      <path d="M22 90 C24 72 34 65 50 65 C66 65 76 72 78 90 Z" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.5" strokeLinejoin="round" />
+      {/* Teal Scrubs V-neck Shirt */}
+      <path d="M40 66 L50 82 L60 66 Z" fill="#0D9488" />
+      {/* Coat Lapels */}
+      <path d="M38 66 L44 82 L32 82 Z" fill="#F1F5F9" stroke="#CBD5E1" strokeWidth="1.2" />
+      <path d="M62 66 L56 82 L68 82 Z" fill="#F1F5F9" stroke="#CBD5E1" strokeWidth="1.2" />
+
+      {/* Stethoscope around neck */}
+      <path d="M35 66 C34 78 40 85 50 85 C60 85 66 78 65 66" stroke="#334155" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <circle cx="58" cy="83" r="4.5" fill="#14B8A6" stroke="#0F172A" strokeWidth="1.8" />
+
+      {/* Neck & Friendly Cartoon Head */}
+      <rect x="44" y="57" width="12" height="10" rx="4" fill="#FDBA74" />
+      <circle cx="50" cy="43" r="21" fill="#FED7AA" stroke="#0F172A" strokeWidth="2.5" />
+
+      {/* Hair & Doctor Cap with Medical Cross */}
+      <path d="M29 40 C29 25 39 18 50 18 C61 18 71 25 71 40 C66 33 60 30 50 30 C40 30 34 33 29 40 Z" fill="#1E293B" />
+      <rect x="37" y="13" width="26" height="14" rx="4" fill="#FFFFFF" stroke="#0D9488" strokeWidth="2" />
+      <path d="M47 20 H53 M50 17 V23" stroke="#0D9488" strokeWidth="2.8" strokeLinecap="round" />
+
+      {/* Round Glasses & Happy Eyes */}
+      <circle cx="42" cy="44" r="5.5" fill="#FFFFFF" fillOpacity="0.4" stroke="#0F172A" strokeWidth="2" />
+      <circle cx="58" cy="44" r="5.5" fill="#FFFFFF" fillOpacity="0.4" stroke="#0F172A" strokeWidth="2" />
+      <line x1="47.5" y1="44" x2="52.5" y2="44" stroke="#0F172A" strokeWidth="2" />
+      <circle cx="42" cy="44" r="2" fill="#0F172A" />
+      <circle cx="58" cy="44" r="2" fill="#0F172A" />
+
+      {/* Rosy Cheeks & Warm Smile */}
+      <circle cx="35" cy="50" r="2.6" fill="#FB7185" fillOpacity="0.45" />
+      <circle cx="65" cy="50" r="2.6" fill="#FB7185" fillOpacity="0.45" />
+      <path d="M44 53 Q50 58 56 53" stroke="#0F172A" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+
+      {/* Online Status Indicator Dot */}
+      <circle cx="82" cy="20" r="6" fill="#22C55E" stroke="#FFFFFF" strokeWidth="2.5" />
+    </svg>
+  );
+}

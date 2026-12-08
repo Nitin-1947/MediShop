@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   User, 
   Store, 
@@ -14,19 +14,29 @@ import {
   KeyRound,
   Mail,
   Building2,
-  Clock
+  Clock,
+  Landmark,
+  BadgeCheck
 } from 'lucide-react';
 
 export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRole = 'customer' }) {
-  const [selectedRole, setSelectedRole] = useState(initialRole); // 'customer' | 'chemist'
+  const [selectedRole, setSelectedRole] = useState(initialRole); // 'customer' | 'chemist' | 'fda'
   const [mode, setMode] = useState('signup'); // 'signup' | 'login'
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
+  // Sync preset role whenever modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedRole(initialRole);
+      setErrorMsg(null);
+    }
+  }, [isOpen, initialRole]);
+
   // Customer Form State
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerName, setCustomerName] = useState('');
-  const [customerPincode, setCustomerPincode] = useState('560038');
+  const [customerPincode, setCustomerPincode] = useState('452001');
   const [otpCode, setOtpCode] = useState('1234');
   const [showOtpField, setShowOtpField] = useState(false);
 
@@ -37,10 +47,15 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRole 
   const [chemistPhone, setChemistPhone] = useState('');
   const [chemistEmail, setChemistEmail] = useState('');
   const [storeAddress, setStoreAddress] = useState('');
-  const [storePincode, setStorePincode] = useState('560038');
+  const [storePincode, setStorePincode] = useState('452001');
   const [storeDiscount, setStoreDiscount] = useState('15');
   const [is24x7, setIs24x7] = useState(false);
   const [chemistLoginQuery, setChemistLoginQuery] = useState('');
+
+  // State FDA Form State
+  const [fdaBadgeId, setFdaBadgeId] = useState('FDA-KA-INSP-042');
+  const [fdaOfficerName, setFdaOfficerName] = useState('');
+  const [fdaStateName, setFdaStateName] = useState('Karnataka');
 
   if (!isOpen) return null;
 
@@ -157,6 +172,40 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRole 
     }
   };
 
+  // Handle State FDA Inspector Login / Access
+  const handleFdaSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setIsLoading(true);
+
+    try {
+      const res = await fetch('/api/auth/fda-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          badge_id: fdaBadgeId || "FDA-KA-INSP-042",
+          officer_name: fdaOfficerName,
+          state_name: fdaStateName
+        })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        onAuthSuccess({
+          role: 'fda',
+          officer: data.officer
+        });
+        onClose();
+      } else {
+        setErrorMsg(data.error || "State FDA authentication failed.");
+      }
+    } catch (err) {
+      setErrorMsg("Connection error. Please check server.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl max-h-[92vh] overflow-y-auto p-6 space-y-6 relative">
@@ -177,65 +226,90 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRole 
           <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
             Welcome to Medishop Connect
           </h3>
-          <p className="text-xs text-slate-500 font-medium max-w-sm mx-auto">
-            Choose your account portal to access customer price comparisons or manage your licensed pharmacy inventory.
+          <p className="text-xs text-slate-500 font-medium max-w-md mx-auto">
+            Choose your portal: Customer price discovery, Licensed Pharmacy inventory management, or State FDA regulatory oversight.
           </p>
         </div>
 
-        {/* Portal Role Selector (Two distinct tabs) */}
-        <div className="grid grid-cols-2 gap-3 p-1.5 bg-slate-100 rounded-xl">
+        {/* Portal Role Selector (3 distinct tabs) */}
+        <div className="grid grid-cols-3 gap-2 p-1.5 bg-slate-100 rounded-xl">
           <button
             type="button"
             onClick={() => { setSelectedRole('customer'); setErrorMsg(null); }}
-            className={`py-2.5 px-4 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`py-2.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               selectedRole === 'customer'
                 ? 'bg-white text-teal-800 shadow-sm border border-slate-200'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <User className="w-4 h-4 text-teal-600" />
-            <span>Customer Portal</span>
+            <User className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <span className="truncate">Customer</span>
           </button>
 
           <button
             type="button"
             onClick={() => { setSelectedRole('chemist'); setErrorMsg(null); }}
-            className={`py-2.5 px-4 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`py-2.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               selectedRole === 'chemist'
                 ? 'bg-white text-teal-800 shadow-sm border border-slate-200'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Store className="w-4 h-4 text-teal-600" />
-            <span>Medical Shop Owner</span>
+            <Store className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <span className="truncate">Medical Shop</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { setSelectedRole('fda'); setErrorMsg(null); }}
+            className={`py-2.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              selectedRole === 'fda'
+                ? 'bg-slate-900 text-white shadow-sm border border-slate-800'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Landmark className={`w-3.5 h-3.5 shrink-0 ${selectedRole === 'fda' ? 'text-teal-400' : 'text-teal-600'}`} />
+            <span className="truncate">State FDA</span>
           </button>
         </div>
 
-        {/* Mode Toggle (Signup vs Login) */}
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-            {selectedRole === 'customer' ? 'Customer Authentication' : 'Chemist License Verification'}
-          </span>
-          <div className="flex items-center gap-2 text-xs">
-            <button
-              onClick={() => { setMode('signup'); setShowOtpField(false); setErrorMsg(null); }}
-              className={`font-semibold pb-0.5 border-b-2 transition-colors ${
-                mode === 'signup' ? 'text-teal-700 border-teal-600' : 'text-slate-400 border-transparent hover:text-slate-600'
-              }`}
-            >
-              New Registration
-            </button>
-            <span className="text-slate-300">•</span>
-            <button
-              onClick={() => { setMode('login'); setErrorMsg(null); }}
-              className={`font-semibold pb-0.5 border-b-2 transition-colors ${
-                mode === 'login' ? 'text-teal-700 border-teal-600' : 'text-slate-400 border-transparent hover:text-slate-600'
-              }`}
-            >
-              Sign In
-            </button>
+        {/* Mode Toggle (Signup vs Login for Customer/Chemist) */}
+        {selectedRole !== 'fda' ? (
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              {selectedRole === 'customer' ? 'Customer Authentication' : 'Chemist License Verification'}
+            </span>
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                onClick={() => { setMode('signup'); setShowOtpField(false); setErrorMsg(null); }}
+                className={`font-semibold pb-0.5 border-b-2 transition-colors ${
+                  mode === 'signup' ? 'text-teal-700 border-teal-600' : 'text-slate-400 border-transparent hover:text-slate-600'
+                }`}
+              >
+                New Registration
+              </button>
+              <span className="text-slate-300">•</span>
+              <button
+                onClick={() => { setMode('login'); setErrorMsg(null); }}
+                className={`font-semibold pb-0.5 border-b-2 transition-colors ${
+                  mode === 'login' ? 'text-teal-700 border-teal-600' : 'text-slate-400 border-transparent hover:text-slate-600'
+                }`}
+              >
+                Sign In
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+              <Landmark className="w-3.5 h-3.5 text-teal-600" />
+              State Drugs Control / FDA Officer Portal
+            </span>
+            <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+              Gov Oversight
+            </span>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold text-rose-700 flex items-center gap-2">
@@ -258,7 +332,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRole 
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="e.g. Rahul Verma"
+                    placeholder="e.g. Nitin Singh"
                     className="clinical-input pl-9"
                     required
                   />
@@ -298,7 +372,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRole 
                     type="text"
                     value={customerPincode}
                     onChange={(e) => setCustomerPincode(e.target.value)}
-                    placeholder="e.g. 560001 (6-digit Pincode)"
+                    placeholder="e.g. 452001 (6-digit Pincode)"
                     className="clinical-input pl-9"
                   />
                 </div>
@@ -533,6 +607,111 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, initialRole 
               className="w-full clinical-btn-primary py-2.5"
             >
               <span>{isLoading ? "Verifying License..." : (mode === 'signup' ? "Verify Drug License & Register Pharmacy" : "Access Pharmacy Dashboard")}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+        )}
+
+        {/* 3. STATE FDA INSPECTOR / GOVERNMENT PORTAL AUTH FORM */}
+        {selectedRole === 'fda' && (
+          <form onSubmit={handleFdaSubmit} className="space-y-4">
+            <div className="p-3 bg-slate-900 text-white rounded-xl border border-slate-800 text-xs flex items-start gap-2.5">
+              <BadgeCheck className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-teal-300">State Drugs Control Department Monitoring</div>
+                <p className="text-slate-300 text-[11px] mt-0.5">
+                  Authenticate with your State FDA Inspector Badge ID to audit licensed pharmacies, inspect medicine batch authenticity, and block prohibited drugs.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  State FDA Jurisdiction *
+                </label>
+                <select
+                  value={fdaStateName}
+                  onChange={(e) => setFdaStateName(e.target.value)}
+                  className="clinical-input"
+                >
+                  <option value="Karnataka">Karnataka State FDA</option>
+                  <option value="Maharashtra">Maharashtra FDA</option>
+                  <option value="Delhi">Delhi Drugs Control Dept</option>
+                  <option value="Tamil Nadu">Tamil Nadu Drug Control</option>
+                  <option value="Telangana">Telangana DCA</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  FDA Inspector Badge ID *
+                </label>
+                <div className="relative">
+                  <ShieldCheck className="w-4 h-4 text-teal-600 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={fdaBadgeId}
+                    onChange={(e) => setFdaBadgeId(e.target.value)}
+                    placeholder="e.g. FDA-KA-INSP-042"
+                    className="clinical-input pl-9 font-mono font-semibold uppercase"
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
+                Officer Name (Optional for Preset IDs)
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={fdaOfficerName}
+                  onChange={(e) => setFdaOfficerName(e.target.value)}
+                  placeholder="e.g. Dr. Kavitha Deshpande, M.Pharm"
+                  className="clinical-input pl-9"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-slate-700">Quick Inspector Credentials:</div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFdaBadgeId('FDA-KA-INSP-042');
+                    setFdaStateName('Karnataka');
+                    setFdaOfficerName('Dr. Kavitha Deshpande, M.Pharm');
+                  }}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded text-[11px] font-mono hover:border-teal-500"
+                >
+                  Karnataka FDA (FDA-KA-INSP-042)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFdaBadgeId('FDA-MH-INSP-108');
+                    setFdaStateName('Maharashtra');
+                    setFdaOfficerName('Rajeshwar Kulkarni');
+                  }}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded text-[11px] font-mono hover:border-teal-500"
+                >
+                  Maharashtra FDA (FDA-MH-INSP-108)
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full clinical-btn-slate py-2.5"
+            >
+              <Landmark className="w-4 h-4 text-teal-400" />
+              <span>{isLoading ? "Authenticating Officer..." : "Enter State FDA Monitoring Portal"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

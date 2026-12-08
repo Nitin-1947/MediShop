@@ -477,7 +477,7 @@ export default function ArchitectureDiagrams() {
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
               <div className="text-[11px] font-bold text-teal-700">Weeks 10–12</div>
               <div className="font-bold text-slate-900 text-xs">Pilot Launch</div>
-              <div className="text-[11px] text-slate-500">Beta rollout across 25 local pharmacies in Indiranagar/Koramangala.</div>
+              <div className="text-[11px] text-slate-500">Beta rollout across 25 local pharmacies in Indore (Vijay Nagar/Palasia).</div>
             </div>
           </div>
         </div>
