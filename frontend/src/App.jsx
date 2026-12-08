@@ -346,6 +346,7 @@ export default function App() {
             ) : (
               <PartnerDashboardView
                 shopData={partnerShopData}
+                onRefreshShop={refreshPartnerShop}
                 onNavigate={(p) => navigate(p)}
               />
             )}

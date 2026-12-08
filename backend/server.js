@@ -1612,12 +1612,205 @@ app.post('/api/customer/reviews', authenticateJwt, requireRole('customer'), (req
 // 3. (partner) MEDICAL SHOP OWNER ROUTES — Strict Tenant Isolation
 // ============================================================================
 
-// Get Owned Shop Profile, KYC Status, and Shop Compliance Logs
+function buildPartnerInsights(shop) {
+  const storeRows = shopInventory
+    .filter(i => i.shop_id === shop.id)
+    .map(i => {
+      const med = medicines.find(m => m.id === i.medicine_id);
+      return { ...i, ...evaluateInventoryRow(i), medicine: med };
+    });
+
+  // 1. 3-Month (<= 90 days) Expiry Alerts grouped month-by-month
+  const expiringBatches = storeRows
+    .filter(r => !r.is_expired && r.is_authentic && r.days_until_expiry <= 90)
+    .sort((a, b) => a.days_until_expiry - b.days_until_expiry)
+    .map(r => {
+      let expiryBucket = 'month_3';
+      let expiryWindowLabel = 'Month 3 (61–90 days)';
+      let urgency = 'LOW';
+      if (r.days_until_expiry <= 30) {
+        expiryBucket = 'month_1';
+        expiryWindowLabel = 'Month 1 (<= 30 days)';
+        urgency = 'CRITICAL';
+      } else if (r.days_until_expiry <= 60) {
+        expiryBucket = 'month_2';
+        expiryWindowLabel = 'Month 2 (31–60 days)';
+        urgency = 'HIGH';
+      }
+
+      const expDateObj = new Date(r.expiry_date);
+      const monthYear = Number.isNaN(expDateObj.getTime())
+        ? r.expiry_date
+        : expDateObj.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+
+      return {
+        id: r.id,
+        medicine_id: r.medicine_id,
+        medicine_name: r.medicine?.brand_name || 'Unknown Medicine',
+        generic_salt: r.medicine?.generic_salt || '',
+        batch_no: r.batch_no,
+        expiry_date: r.expiry_date,
+        expiry_month_year: monthYear,
+        days_until_expiry: r.days_until_expiry,
+        expiry_bucket: expiryBucket,
+        expiry_window_label: expiryWindowLabel,
+        urgency,
+        stock_qty: r.stock_qty,
+        mrp: r.medicine?.mrp || r.selling_price,
+        selling_price: r.selling_price,
+        discount_percent: r.discount_percent,
+        at_risk_value: parseFloat((r.stock_qty * (r.selling_price || 0)).toFixed(2))
+      };
+    });
+
+  const expiryAlerts = {
+    total_count: expiringBatches.length,
+    month_1_count: expiringBatches.filter(b => b.expiry_bucket === 'month_1').length,
+    month_2_count: expiringBatches.filter(b => b.expiry_bucket === 'month_2').length,
+    month_3_count: expiringBatches.filter(b => b.expiry_bucket === 'month_3').length,
+    expired_count: storeRows.filter(r => r.is_expired).length,
+    total_at_risk_value: parseFloat(
+      expiringBatches.reduce((sum, b) => sum + b.at_risk_value, 0).toFixed(2)
+    ),
+    batches: expiringBatches
+  };
+
+  // 2. AI Out-of-Stock & High-Demand Restock Recommendations
+  const holdDemandByMedId = {};
+  const shopHoldDemandByMedId = {};
+  pickupHolds.forEach(hold => {
+    (hold.items || []).forEach(it => {
+      const mId = it.medicine_id || it.id;
+      if (!mId) return;
+      holdDemandByMedId[mId] = (holdDemandByMedId[mId] || 0) + (it.qty || 1);
+      if (hold.shop_id === shop.id) {
+        shopHoldDemandByMedId[mId] = (shopHoldDemandByMedId[mId] || 0) + (it.qty || 1);
+      }
+    });
+  });
+
+  const highPriorityCategories = new Set(['OTC', 'Analgesic', 'Antibiotic', 'Gastrointestinal', 'Cardiovascular']);
+  const recommendations = [];
+
+  medicines
+    .filter(m => !m.is_banned && !checkDrugOrBatchBan(m.brand_name, m.generic_salt, null))
+    .forEach(med => {
+      const medRows = storeRows.filter(r => r.medicine_id === med.id && r.is_authentic);
+      const sellableQty = medRows
+        .filter(r => !r.is_expired)
+        .reduce((sum, r) => sum + (parseInt(r.stock_qty, 10) || 0), 0);
+      const hasInventoryRow = medRows.length > 0;
+      const networkDemand = holdDemandByMedId[med.id] || 0;
+      const localHoldDemand = shopHoldDemandByMedId[med.id] || 0;
+
+      if (hasInventoryRow && sellableQty === 0) {
+        const reorderQty = med.category === 'OTC' || med.category === 'Analgesic' ? 60 : 40;
+        recommendations.push({
+          medicine_id: med.id,
+          brand_name: med.brand_name,
+          generic_salt: med.generic_salt,
+          category: med.category,
+          schedule_type: med.schedule_type,
+          pack_size: med.pack_size,
+          mrp: med.mrp,
+          current_stock_qty: 0,
+          status_tag: 'OUT_OF_STOCK',
+          priority: 'CRITICAL',
+          priority_rank: 1,
+          demand_score: 100 + localHoldDemand * 20 + networkDemand * 5,
+          recommended_reorder_qty: reorderQty,
+          estimated_wholesale_cost: parseFloat((med.mrp * 0.74 * reorderQty).toFixed(2)),
+          estimated_retail_revenue: parseFloat((med.mrp * (1 - (shop.flat_store_discount || 15) / 100) * reorderQty).toFixed(2)),
+          ai_suggestion: `Stock depleted (0 units sellable). Reorder ${reorderQty} packs immediately so customers comparing "${med.brand_name}" on the nearby map don't divert to competing pharmacies.`
+        });
+      } else if (hasInventoryRow && sellableQty > 0 && sellableQty <= 15) {
+        const reorderQty = 35;
+        recommendations.push({
+          medicine_id: med.id,
+          brand_name: med.brand_name,
+          generic_salt: med.generic_salt,
+          category: med.category,
+          schedule_type: med.schedule_type,
+          pack_size: med.pack_size,
+          mrp: med.mrp,
+          current_stock_qty: sellableQty,
+          status_tag: 'LOW_STOCK',
+          priority: 'HIGH',
+          priority_rank: 2,
+          demand_score: 75 + localHoldDemand * 15 + networkDemand * 5,
+          recommended_reorder_qty: reorderQty,
+          estimated_wholesale_cost: parseFloat((med.mrp * 0.74 * reorderQty).toFixed(2)),
+          estimated_retail_revenue: parseFloat((med.mrp * (1 - (shop.flat_store_discount || 15) / 100) * reorderQty).toFixed(2)),
+          ai_suggestion: `Running low (${sellableQty} units remaining). Top up by ${reorderQty} packs to maintain 100% single-store basket fulfillment.`
+        });
+      } else if (!hasInventoryRow) {
+        const isFastMover = networkDemand > 0 || highPriorityCategories.has(med.category);
+        const reorderQty = med.schedule_type === 'OTC' ? 40 : 25;
+        const genericAlts = medicines.filter(
+          o => o.id !== med.id && !o.is_banned && o.generic_salt.toLowerCase() === med.generic_salt.toLowerCase()
+        );
+        const cheaperAltNote = genericAlts.length > 0 && med.mrp <= Math.min(...genericAlts.map(a => a.mrp))
+          ? ` High-savings generic bioequivalent for ${genericAlts[0].brand_name}.`
+          : '';
+
+        recommendations.push({
+          medicine_id: med.id,
+          brand_name: med.brand_name,
+          generic_salt: med.generic_salt,
+          category: med.category,
+          schedule_type: med.schedule_type,
+          pack_size: med.pack_size,
+          mrp: med.mrp,
+          current_stock_qty: 0,
+          status_tag: 'NOT_IN_STORE',
+          priority: isFastMover ? 'HIGH' : 'MEDIUM',
+          priority_rank: isFastMover ? 2 : 3,
+          demand_score: (isFastMover ? 60 : 30) + networkDemand * 10,
+          recommended_reorder_qty: reorderQty,
+          estimated_wholesale_cost: parseFloat((med.mrp * 0.74 * reorderQty).toFixed(2)),
+          estimated_retail_revenue: parseFloat((med.mrp * (1 - (shop.flat_store_discount || 15) / 100) * reorderQty).toFixed(2)),
+          ai_suggestion: `${networkDemand > 0 ? `Requested ${networkDemand}x in nearby customer holds.` : `Popular ${med.category} formulation missing from your store.`} Stock ${reorderQty} packs${cheaperAltNote}`
+        });
+      }
+    });
+
+  recommendations.sort((a, b) => a.priority_rank - b.priority_rank || b.demand_score - a.demand_score);
+
+  const outOfStockCount = recommendations.filter(r => r.status_tag === 'OUT_OF_STOCK').length;
+  const lowStockCount = recommendations.filter(r => r.status_tag === 'LOW_STOCK').length;
+  const missingCatalogCount = recommendations.filter(r => r.status_tag === 'NOT_IN_STORE').length;
+
+  const summaryParts = [];
+  if (outOfStockCount > 0) summaryParts.push(`${outOfStockCount} depleted SKU(s) at 0 stock`);
+  if (lowStockCount > 0) summaryParts.push(`${lowStockCount} low-stock batch(es) <=15 units`);
+  if (missingCatalogCount > 0) summaryParts.push(`${missingCatalogCount} high-demand catalog medicine(s) not stocked`);
+  if (expiryAlerts.total_count > 0) {
+    summaryParts.push(`${expiryAlerts.total_count} batch(es) expiring within 3 months (₹${expiryAlerts.total_at_risk_value} at risk)`);
+  }
+
+  return {
+    expiry_alerts: expiryAlerts,
+    ai_restock_recommendations: recommendations,
+    ai_executive_summary:
+      summaryParts.length > 0
+        ? `AI Inventory Pulse for ${shop.shop_name}: ${summaryParts.join(' • ')}.`
+        : `${shop.shop_name} has healthy inventory coverage and zero near-expiry alerts over the next 3 months.`,
+    restock_stats: {
+      out_of_stock_count: outOfStockCount,
+      low_stock_count: lowStockCount,
+      missing_catalog_count: missingCatalogCount,
+      total_recommendations: recommendations.length
+    }
+  };
+}
+
+// Get Owned Shop Profile, KYC Status, 3-Month Expiry Alerts, AI Restock Insights & Logs
 app.get('/api/partner/shop', authenticateJwt, requireRole('shop_owner'), requireOwnedShop, (req, res) => {
   const shop = req.ownedShop;
   const invRows = shopInventory.filter(i => i.shop_id === shop.id).map(i => ({ ...i, ...evaluateInventoryRow(i) }));
   const holds = pickupHolds.filter(h => h.shop_id === shop.id);
   const logs = complianceLogs.filter(l => l.shop_id === shop.id);
+  const insights = buildPartnerInsights(shop);
 
   res.json({
     success: true,
@@ -1626,11 +1819,28 @@ app.get('/api/partner/shop', authenticateJwt, requireRole('shop_owner'), require
       total_sku_count: invRows.length,
       total_stock_units: invRows.reduce((s, r) => s + r.stock_qty, 0),
       near_expiry_count: invRows.filter(r => r.is_near_expiry).length,
+      expiring_3_months_count: insights.expiry_alerts.total_count,
+      out_of_stock_count: insights.restock_stats.out_of_stock_count + insights.restock_stats.missing_catalog_count,
       expired_count: invRows.filter(r => r.is_expired).length,
       flagged_count: invRows.filter(r => !r.is_authentic).length,
       pending_holds_count: holds.filter(h => h.status === 'pending').length
     },
+    expiry_alerts: insights.expiry_alerts,
+    ai_restock_recommendations: insights.ai_restock_recommendations,
+    ai_executive_summary: insights.ai_executive_summary,
+    restock_stats: insights.restock_stats,
     compliance_logs: logs
+  });
+});
+
+// Dedicated Partner AI Restock & 3-Month Expiry Insights endpoint
+app.get('/api/partner/ai-insights', authenticateJwt, requireRole('shop_owner'), requireOwnedShop, (req, res) => {
+  const insights = buildPartnerInsights(req.ownedShop);
+  res.json({
+    success: true,
+    shop_id: req.ownedShop.id,
+    shop_name: req.ownedShop.shop_name,
+    ...insights
   });
 });
 

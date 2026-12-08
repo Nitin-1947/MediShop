@@ -383,7 +383,40 @@ async function runTests() {
   assert.strictEqual(discountedItem.discount_percent, 35);
   console.log('13. Partner Near-Expiry Clearance Discount Verified (35% applied to batch', nearExpiryBatch + ')');
 
-  console.log('--- ALL 3-DASHBOARD RBAC + OTC CHATBOT + LIVE MAP + VISION OCR TESTS PASSED! ---');
+  // 14. Partner 3-Month Expiry Alerts & AI Out-of-Stock Restock Insights Verification
+  const insightsDenied = await request('GET', '/api/partner/ai-insights', null, customerToken);
+  assert.strictEqual(insightsDenied.status, 403);
+
+  const zeroStockBatch = `OOS-${Date.now()}`;
+  const addZeroStock = await request('POST', '/api/partner/inventory', {
+    medicine_id: 'med-5',
+    batch_no: zeroStockBatch,
+    expiry_date: new Date(Date.now() + 75 * 86400000).toISOString().split('T')[0], // Month 3 bucket (61-90 days)
+    stock_qty: 0,
+    discount_percent: 15
+  }, newShopToken);
+  assert.strictEqual(addZeroStock.status, 201);
+
+  const partnerShopInsights = await request('GET', '/api/partner/shop', null, newShopToken);
+  assert.strictEqual(partnerShopInsights.status, 200);
+  assert.ok(partnerShopInsights.data.expiry_alerts.total_count >= 2); // nearExpiryBatch (25d -> month_1) + zeroStockBatch (75d -> month_3)
+  assert.ok(partnerShopInsights.data.expiry_alerts.month_1_count >= 1);
+  assert.ok(partnerShopInsights.data.expiry_alerts.month_3_count >= 1);
+
+  const oosRec = partnerShopInsights.data.ai_restock_recommendations.find(
+    r => r.medicine_id === 'med-5' && r.status_tag === 'OUT_OF_STOCK'
+  );
+  assert.ok(oosRec);
+  assert.strictEqual(oosRec.priority, 'CRITICAL');
+  assert.ok(oosRec.ai_suggestion && oosRec.recommended_reorder_qty > 0);
+
+  const aiInsightsRes = await request('GET', '/api/partner/ai-insights', null, newShopToken);
+  assert.strictEqual(aiInsightsRes.status, 200);
+  assert.ok(aiInsightsRes.data.ai_executive_summary);
+  assert.ok(aiInsightsRes.data.restock_stats.out_of_stock_count >= 1);
+  console.log('14. Partner 3-Month Expiry Popup Alerts & AI Out-of-Stock Restock Recommendations Verified!');
+
+  console.log('--- ALL 3-DASHBOARD RBAC + OTC CHATBOT + LIVE MAP + VISION OCR + PARTNER AI TESTS PASSED! ---');
 }
 
 runTests().catch(err => {

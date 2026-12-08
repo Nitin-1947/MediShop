@@ -72,6 +72,9 @@ Medishop Connect enforces unified authentication (JWT in HTTP-only/SameSite cook
 - **Side-by-Side Nearest Expiry & Discount/Clearance Section (`/partner/inventory`):**
   - Left card displays non-expired stock sorted soonest-first by `days_until_expiry` with 1-click per-batch clearance buttons (`15%`, `25%`, `35%`, `50%`).
   - Right card sits directly alongside Nearest Expiry for **Bulk Near-Expiry Clearance Discounts** (`POST /api/partner/inventory/near-expiry-discount` across 30/60/90-day windows) and **Store-Wide Default Discount (`%`)** management.
+- **3-Month Expiry Notification Popup & AI Out-of-Stock Restock Advisor (`/partner/dashboard`):**
+  - Automatically displays a month-by-month **3-Month Expiry Alert Popup** (`Month 1 <=30d`, `Month 2: 31–60d`, `Month 3: 61–90d`) on dashboard load with total at-risk stock value and 1-click 30% clearance discounting.
+  - **`GET /api/partner/ai-insights`:** Analyzes depleted (`0`-unit) batches, low-stock items, and unstocked catalog demand to generate prioritized **AI Out-of-Stock & Restock Recommendations** with suggested reorder quantities and 1-click Quick Restock.
 - **1-Hour Pickup Hold Redemption & KYC Management (`/partner/holds`, `/partner/kyc`):**
   - Accept, inspect attached customer prescriptions, reject, or complete holds with automatic inventory deduction and Schedule H/H1 audit logging.
   - Manage Form 20/21 Drug License credentials, Pharmacist Registration ID, store open status, and live GPS store pin coordinates.
@@ -138,7 +141,8 @@ Medishop Connect enforces unified authentication (JWT in HTTP-only/SameSite cook
 - `GET /api/admin/ai-audit` — Verify zero Schedule `H`/`H1`/`X` violations across chat logs
 
 ### Pharmacy Partner Portal (`(partner)`)
-- `GET /api/partner/shop` — Owned pharmacy profile, stock KPIs, and compliance logs
+- `GET /api/partner/shop` — Owned pharmacy profile, stock KPIs, 3-month expiry alerts, AI restock recommendations, and compliance logs
+- `GET /api/partner/ai-insights` — Detailed 3-month month-by-month expiry breakdown and AI out-of-stock reorder suggestions
 - `PUT /api/partner/kyc` — Update Form 20/21 license, open status, `flat_store_discount`, and `lat`/`lng`
 - `GET /api/partner/medicines-catalog` — Master catalog lookup
 - `GET /POST /api/partner/inventory` — View & add isolated batches (sorted nearest-expiry first)
